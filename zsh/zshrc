@@ -1,14 +1,28 @@
+# ---------------------------------------------------------------------------
+# 打开终端自动进入 tmux
+#   - 已在 tmux 内 / 非交互 shell / 无 TTY / TERM=dumb → 跳过
+#   - 有 session：attach 最近使用过的那个（按 session_last_attached 排序）
+#   - 没 session：新建 main
+#   - 临时不进 tmux：TMUX_AUTO_OFF=1 zsh
+# 注意：exec 会替换当前 shell，退出/脱离 tmux 后终端窗口直接关闭
+# ---------------------------------------------------------------------------
+if [[ -o interactive && $TERM != (dumb|unknown) && -t 0 && -t 1 \
+      && -z $TMUX && -z $TMUX_AUTO_OFF ]] && (( $+commands[tmux] )); then
+  # last_attached 为空（从没 attach 过）按 0 处理，排在用过的 session 后面
+  _tmux_sess=$(tmux list-sessions -F $'#{session_last_attached}\t#{session_name}' 2>/dev/null \
+    | sort -s -t $'\t' -k1,1nr | head -n 1 | cut -f 2-)
+
+  if [[ -n $_tmux_sess ]]; then
+    exec tmux attach-session -t "$_tmux_sess"
+  else
+    exec tmux new-session -A -s main   # -A：main 刚好已存在时直接 attach
+  fi
+fi
+
 source ~/.config/zsh/env.zsh
 source ~/.config/zsh/aliases.zsh
 source ~/.config/zsh/plugins.zsh
 source ~/.config/zsh/vi.zsh
-# if [[ -z "$TMUX" && $- == *i* ]]; then
-#     if command -v tmux &> /dev/null && [ -z "$SSH_TTY" ]; then
-#         tmux new-session -A -s main
-#     elif command -v screen &> /dev/null; then
-#         screen -r || screen -S main
-#     fi
-# fi
 # vs 搜索词 [文件类型]
 vs() {
     local pattern="${1:-import}"
